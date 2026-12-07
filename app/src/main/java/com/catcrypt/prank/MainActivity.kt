@@ -19,14 +19,13 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import kotlin.math.min
+import android.widget.VideoView
 
 class MainActivity : Activity() {
 
     private val password = "monet67foid"
     private var player: MediaPlayer? = null
     private var videoSurface: Surface? = null
-    private var videoTexture: TextureView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,33 +67,20 @@ class MainActivity : Activity() {
     private fun playVideo() {
         fullscreen()
 
-        val id = resources.getIdentifier(
-            "prank_video", "raw", packageName
-        )
-
-        if (id == 0) {
-            Toast.makeText(this, "Видео не найдено", Toast.LENGTH_LONG).show()
-            showPassword()
-            return
-        }
-
         val frame = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
         }
 
-        val texture = TextureView(this)
-        videoTexture = texture
+        val video = VideoView(this)
 
-        val videoParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            Gravity.CENTER
-        ).apply {
-            topMargin = 55
-            bottomMargin = 75
-        }
-
-        frame.addView(texture, videoParams)
+        frame.addView(
+            video,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+            )
+        )
 
         val exit = TextView(this).apply {
             text = "Выйти"
@@ -108,7 +94,7 @@ class MainActivity : Activity() {
                 cornerRadius = 20f
             }
             setOnClickListener {
-                releasePlayer()
+                video.stopPlayback()
                 finish()
             }
         }
@@ -124,108 +110,33 @@ class MainActivity : Activity() {
         frame.addView(exit, exitParams)
         setContentView(frame)
 
-        texture.surfaceTextureListener =
-            object : TextureView.SurfaceTextureListener {
+        val id = resources.getIdentifier(
+            "prank_video",
+            "raw",
+            packageName
+        )
 
-                override fun onSurfaceTextureAvailable(
-                    surfaceTexture: SurfaceTexture,
-                    width: Int,
-                    height: Int
-                ) {
-                    val surface = Surface(surfaceTexture)
-                    videoSurface = surface
+        if (id == 0) {
+            Toast.makeText(
+                this,
+                "Видео не найдено",
+                Toast.LENGTH_LONG
+            ).show()
+            showPassword()
+            return
+        }
 
-                    val mp = MediaPlayer()
-                    player = mp
+        video.setVideoURI(
+            Uri.parse("android.resource://$packageName/$id")
+        )
 
-                    try {
-                        mp.setDataSource(
-                            this@MainActivity,
-                            Uri.parse("android.resource://$packageName/$id")
-                        )
+        video.setOnPreparedListener {
+            video.start()
+        }
 
-                        mp.setSurface(surface)
-
-                        mp.setOnPreparedListener { media ->
-                            val videoWidth = media.videoWidth.toFloat()
-                            val videoHeight = media.videoHeight.toFloat()
-
-                            if (videoWidth > 0 && videoHeight > 0) {
-                                val scale = min(
-                                    width.toFloat() / videoWidth,
-                                    height.toFloat() / videoHeight
-                                )
-
-                                val matrix = android.graphics.Matrix()
-                                matrix.setScale(
-                                    scale,
-                                    scale,
-                                    width / 2f,
-                                    height / 2f
-                                )
-
-                                texture.setTransform(matrix)
-                            }
-
-                            media.start()
-                        }
-
-                        mp.setOnCompletionListener {
-                            releasePlayer()
-                            showPassword()
-                        }
-
-                        mp.setOnErrorListener { _, _, _ ->
-                            releasePlayer()
-                            Toast.makeText(
-                                this@MainActivity,
-                                "Ошибка воспроизведения",
-                                Toast.LENGTH_LONG
-                            ).show()
-                            showPassword()
-                            true
-                        }
-
-                        mp.prepareAsync()
-
-                    } catch (e: Exception) {
-                        releasePlayer()
-                        showPassword()
-                    }
-                }
-
-                override fun onSurfaceTextureSizeChanged(
-                    surface: SurfaceTexture,
-                    width: Int,
-                    height: Int
-                ) {}
-
-                override fun onSurfaceTextureDestroyed(
-                    surface: SurfaceTexture
-                ): Boolean {
-                    releasePlayer()
-                    return true
-                }
-
-                override fun onSurfaceTextureUpdated(
-                    surface: SurfaceTexture
-                ) {}
-            }
-    }
-
-    private fun releasePlayer() {
-        try {
-            player?.release()
-        } catch (_: Exception) {}
-
-        player = null
-
-        try {
-            videoSurface?.release()
-        } catch (_: Exception) {}
-
-        videoSurface = null
-        videoTexture = null
+        video.setOnCompletionListener {
+            showPassword()
+        }
     }
 
     private fun showPassword() {
@@ -309,10 +220,5 @@ class MainActivity : Activity() {
                 setOnClickListener { action() }
             }
         )
-    }
-
-    override fun onDestroy() {
-        releasePlayer()
-        super.onDestroy()
     }
 }
