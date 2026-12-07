@@ -4,7 +4,6 @@ package com.catcrypt.prank
 import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
-import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
@@ -20,13 +19,14 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import kotlin.math.max
+import kotlin.math.min
 
 class MainActivity : Activity() {
 
     private val password = "monet67foid"
     private var player: MediaPlayer? = null
     private var videoSurface: Surface? = null
+    private var videoTexture: TextureView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,19 +80,21 @@ class MainActivity : Activity() {
 
         val frame = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
-            clipChildren = true
-            clipToPadding = true
         }
 
         val texture = TextureView(this)
+        videoTexture = texture
 
-        frame.addView(
-            texture,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
+        val videoParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            Gravity.CENTER
+        ).apply {
+            topMargin = 55
+            bottomMargin = 75
+        }
+
+        frame.addView(texture, videoParams)
 
         val exit = TextView(this).apply {
             text = "Выйти"
@@ -116,7 +118,7 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         ).apply {
-            bottomMargin = 24
+            bottomMargin = 20
         }
 
         frame.addView(exit, exitParams)
@@ -141,6 +143,7 @@ class MainActivity : Activity() {
                             this@MainActivity,
                             Uri.parse("android.resource://$packageName/$id")
                         )
+
                         mp.setSurface(surface)
 
                         mp.setOnPreparedListener { media ->
@@ -148,18 +151,19 @@ class MainActivity : Activity() {
                             val videoHeight = media.videoHeight.toFloat()
 
                             if (videoWidth > 0 && videoHeight > 0) {
-                                val scale = max(
+                                val scale = min(
                                     width.toFloat() / videoWidth,
                                     height.toFloat() / videoHeight
                                 )
 
-                                val matrix = Matrix()
+                                val matrix = android.graphics.Matrix()
                                 matrix.setScale(
                                     scale,
                                     scale,
                                     width / 2f,
                                     height / 2f
                                 )
+
                                 texture.setTransform(matrix)
                             }
 
@@ -175,7 +179,7 @@ class MainActivity : Activity() {
                             releasePlayer()
                             Toast.makeText(
                                 this@MainActivity,
-                                "Ошибка воспроизведения видео",
+                                "Ошибка воспроизведения",
                                 Toast.LENGTH_LONG
                             ).show()
                             showPassword()
@@ -186,11 +190,6 @@ class MainActivity : Activity() {
 
                     } catch (e: Exception) {
                         releasePlayer()
-                        Toast.makeText(
-                            this@MainActivity,
-                            "Не удалось открыть видео",
-                            Toast.LENGTH_LONG
-                        ).show()
                         showPassword()
                     }
                 }
@@ -226,6 +225,7 @@ class MainActivity : Activity() {
         } catch (_: Exception) {}
 
         videoSurface = null
+        videoTexture = null
     }
 
     private fun showPassword() {
